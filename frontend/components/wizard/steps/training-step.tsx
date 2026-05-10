@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import {
   Select,
@@ -80,6 +81,15 @@ const PHASE_LABELS: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
+// ─── Constants ───────────────────────────────────────────────────────────────
+
+const DEFAULT_HYPER_SPEC = `{
+  "dropout": 0.2,
+  "kl_weight": 20,
+  "chunk_size": 50,
+  "n_action_steps": 50
+}`;
+
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export function TrainingStep() {
@@ -96,6 +106,7 @@ export function TrainingStep() {
   const [datasets, setDatasets] = useState<HFDataset[]>([]);
   const [datasetsLoading, setDatasetsLoading] = useState(false);
   const [hfUsername, setHfUsername] = useState<string | null>(null);
+  const [datasetManualEntry, setDatasetManualEntry] = useState(false);
 
   // Dataset image keys (fetched from HF dataset meta/info.json)
   const [datasetImageKeys, setDatasetImageKeys] = useState<string[]>([]);
@@ -104,6 +115,11 @@ export function TrainingStep() {
   // Instances
   const [instances, setInstances] = useState<GPUInstance[]>([]);
   const [instancesLoading, setInstancesLoading] = useState(false);
+
+  // Advanced hyperparameters
+  const [hyperSpecText, setHyperSpecText] = useState(DEFAULT_HYPER_SPEC);
+  const [hyperSpecError, setHyperSpecError] = useState<string | null>(null);
+  const [hyperSpecOpen, setHyperSpecOpen] = useState(false);
 
   // Job
   const [submitting, setSubmitting] = useState(false);
@@ -258,14 +274,43 @@ export function TrainingStep() {
     trainingConfig.hours > 0 &&
     trainingConfig.batchSize > 0 &&
     (!needsModelId || trainingConfig.modelId.trim() !== "") &&
+    !hyperSpecError &&
     !state.trainingJobId;
+
+  const handleHyperSpecChange = useCallback((value: string) => {
+    setHyperSpecText(value);
+    if (!value.trim()) {
+      setHyperSpecError(null);
+      return;
+    }
+    try {
+      JSON.parse(value);
+      setHyperSpecError(null);
+    } catch {
+      setHyperSpecError("Invalid JSON");
+    }
+  }, []);
 
   const submitTraining = useCallback(async () => {
     if (!canSubmit) return;
+
+    let parsedHyperSpec: Record<string, unknown> | undefined;
+    if (hyperSpecText.trim()) {
+      try {
+        parsedHyperSpec = JSON.parse(hyperSpecText);
+      } catch {
+        setError("Advanced Hyperparameters contains invalid JSON. Please fix before submitting.");
+        return;
+      }
+    }
+
     setSubmitting(true);
     setError(null);
     try {
-      const result = await services.startTraining(trainingConfig);
+      const result = await services.startTraining({
+        ...trainingConfig,
+        vla_hyper_spec: parsedHyperSpec,
+      });
       dispatch({
         type: "SET_TRAINING_JOB",
         jobId: result.job_id,
@@ -277,7 +322,7 @@ export function TrainingStep() {
     } finally {
       setSubmitting(false);
     }
-  }, [canSubmit, trainingConfig, dispatch]);
+  }, [canSubmit, hyperSpecText, trainingConfig, dispatch]);
 
   // ─── Job Status Polling ──────────────────────────────────────────────────
 
@@ -424,13 +469,27 @@ export function TrainingStep() {
 
         {/* ── Dataset Selection ── */}
         <div className="space-y-2">
-          <Label>Dataset</Label>
+          <div className="flex items-center justify-between">
+            <Label>Dataset</Label>
+            {datasets.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDatasetManualEntry((v) => !v);
+                  updateConfig({ datasetId: "" });
+                }}
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
+                {datasetManualEntry ? "Pick from list" : "+ New dataset"}
+              </button>
+            )}
+          </div>
           {datasetsLoading ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
               Loading datasets...
             </div>
-          ) : datasets.length > 0 ? (
+          ) : datasets.length > 0 && !datasetManualEntry ? (
             <Select
               value={trainingConfig.datasetId}
               onValueChange={(v) => updateConfig({ datasetId: v })}
@@ -735,6 +794,45 @@ export function TrainingStep() {
             value={trainingConfig.jobDescription}
             onChange={(e) => updateConfig({ jobDescription: e.target.value })}
           />
+        </div>
+
+        <Separator />
+
+        {/* ── Advanced Hyperparameters ── */}
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setHyperSpecOpen((o) => !o)}
+            className="flex w-full items-center justify-between text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <span>Advanced Hyperparameters</span>
+            <ChevronDown
+              className={`h-4 w-4 transition-transform ${hyperSpecOpen ? "rotate-180" : ""}`}
+            />
+          </button>
+
+          {hyperSpecOpen && (
+            <div className="space-y-2 pt-1">
+              <p className="text-xs text-muted-foreground">
+                JSON object of hyperparameter overrides passed to Qualia (e.g.{" "}
+                <code className="rounded bg-muted px-1 py-0.5">dropout</code>,{" "}
+                <code className="rounded bg-muted px-1 py-0.5">kl_weight</code>,{" "}
+                <code className="rounded bg-muted px-1 py-0.5">chunk_size</code>).
+                Leave empty to use Qualia defaults.
+              </p>
+              <Textarea
+                value={hyperSpecText}
+                onChange={(e) => handleHyperSpecChange(e.target.value)}
+                rows={7}
+                spellCheck={false}
+                className={`font-mono text-xs ${hyperSpecError ? "border-red-500 focus-visible:ring-red-500" : ""}`}
+                placeholder="{}"
+              />
+              {hyperSpecError && (
+                <p className="text-xs text-red-500">{hyperSpecError}</p>
+              )}
+            </div>
+          )}
         </div>
 
         <Separator />

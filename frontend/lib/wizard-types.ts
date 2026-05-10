@@ -46,6 +46,7 @@ export interface TrainingConfig {
   outputModelName: string;
   jobDescription: string;
   cameraNames: string[];
+  vla_hyper_spec?: Record<string, unknown>;
 }
 
 // VLA types that require a base model_id for Qualia
@@ -94,6 +95,7 @@ export interface InferenceConfig {
   episodeTimeS: number;
   displayData: boolean;
   modelType: string; // "act" | "smolvla" | "diffusion" etc.
+  maxRelativeTarget: number | null; // degrees per control step cap; null = uncapped
 }
 
 // Supported inference model types
@@ -224,6 +226,7 @@ export const INITIAL_INFERENCE_CONFIG: InferenceConfig = {
   episodeTimeS: 50,
   displayData: true,
   modelType: "act",
+  maxRelativeTarget: null,
 };
 
 export const INITIAL_RECORDING_CONFIG: RecordingConfig = {

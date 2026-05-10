@@ -52,6 +52,7 @@ async def start_training(request: TrainingRequest):
             job_description=request.job_description,
             camera_names=request.camera_names,
             model_id=request.model_id,
+            vla_hyper_spec=request.vla_hyper_spec,
         )
     except RuntimeError as e:
         raise HTTPException(status_code=400, detail=str(e))

@@ -13,6 +13,8 @@ export interface AutoCalibrationState {
   logs: string[];
   isConnected: boolean;
   error: string | null;
+  /** True when error is a 409 port-in-use conflict — show force-release button. */
+  portConflict: boolean;
   /** Path where calibration was saved (set after completion) */
   savedPath: string | null;
 }
@@ -23,6 +25,7 @@ const INITIAL_STATE: AutoCalibrationState = {
   logs: [],
   isConnected: false,
   error: null,
+  portConflict: false,
   savedPath: null,
 };
 
@@ -119,8 +122,14 @@ export function useAutoCalibration() {
       });
 
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: res.statusText }));
-        throw new Error(err.detail || `API Error: ${res.status}`);
+        const body = await res.json().catch(() => ({ detail: res.statusText }));
+        const detail = body?.detail;
+        const isPortConflict = res.status === 409;
+        const msg = typeof detail === "object"
+          ? (detail?.message || JSON.stringify(detail))
+          : (detail || `API Error: ${res.status}`);
+        setState((s) => ({ ...s, phase: "error", error: msg, portConflict: isPortConflict }));
+        return;
       }
 
       const data = await res.json();
@@ -130,6 +139,7 @@ export function useAutoCalibration() {
         ...s,
         phase: "error",
         error: e instanceof Error ? e.message : String(e),
+        portConflict: false,
       }));
     }
   }, []);

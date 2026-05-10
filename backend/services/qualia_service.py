@@ -2,7 +2,7 @@
 
 import os
 from pathlib import Path
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from backend.models.training import (
     GPUInstance,
@@ -140,6 +140,7 @@ class QualiaService:
         job_description: str,
         camera_names: list[str],
         model_id: Optional[str] = None,
+        vla_hyper_spec: Optional[Dict[str, Any]] = None,
     ) -> TrainingResponse:
         """Create a project and start a training job."""
         client = self._get_client()
@@ -176,6 +177,8 @@ class QualiaService:
         # model_id is required for smolvla, pi0, pi05 — must NOT be sent for act, gr00t_n1_5
         if model_id:
             create_kwargs["model_id"] = model_id
+        if vla_hyper_spec:
+            create_kwargs["vla_hyper_spec"] = vla_hyper_spec
 
         job = client.finetune.create(**create_kwargs)
 

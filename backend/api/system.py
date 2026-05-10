@@ -42,3 +42,15 @@ async def get_system_status():
 async def get_port_locks():
     """Return current port lock status for diagnostics."""
     return port_lock_manager.get_status()
+
+
+@router.post("/port-locks/release-all")
+async def release_all_port_locks():
+    """Force-release all port locks.
+
+    Use this when a process crashed without releasing its locks and
+    subsequent calibration/teleoperation attempts return 409.
+    """
+    before = port_lock_manager.get_status()
+    await port_lock_manager.release_all()
+    return {"released": list(before.keys()), "message": f"Released {len(before)} lock(s)"}

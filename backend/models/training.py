@@ -1,6 +1,6 @@
 """Training-related models for Qualia Studios integration."""
 
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from pydantic import BaseModel, Field
 
@@ -56,6 +56,9 @@ class TrainingRequest(BaseModel):
     camera_names: list[str] = Field(
         default_factory=list,
         description="Camera names from the dataset (e.g. front_cam, hand_cam, side_cam)",
+    )
+    vla_hyper_spec: Optional[Dict[str, Any]] = Field(
+        None, description="Optional hyperparameter overrides passed directly to Qualia"
     )
 
 

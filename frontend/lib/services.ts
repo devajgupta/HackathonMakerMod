@@ -276,6 +276,7 @@ export const services = {
         num_episodes: config.numEpisodes,
         episode_time_s: config.episodeTimeS,
         display_data: config.displayData,
+        ...(config.maxRelativeTarget != null ? { max_relative_target: config.maxRelativeTarget } : {}),
       }),
     });
   },
@@ -320,6 +321,20 @@ export const services = {
   stopInference: async (processId: string): Promise<void> => {
     if (USE_MOCK) return;
     await fetchAPI(`/api/inference/stop/${processId}`, { method: "POST" });
+  },
+
+  startPipelineInference: async (payload: {
+    stages: { policy_path: string; repo_id: string; num_episodes: number; task: string; episode_time_s: number }[];
+    display_data: boolean;
+    fps: number;
+    max_relative_target?: number | null;
+  }): Promise<{ process_id: string; message: string }> => {
+    if (USE_MOCK) return { process_id: "mock-pipeline", message: "Mock pipeline started" };
+    return fetchAPI("/api/inference/start-pipeline", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
   },
 
   detectBasePort: async (ports: string[]): Promise<{ detected_port: string | null; message: string }> => {
@@ -401,6 +416,7 @@ export const services = {
         output_model_name: config.outputModelName,
         job_description: config.jobDescription,
         camera_names: config.cameraNames,
+        ...(config.vla_hyper_spec ? { vla_hyper_spec: config.vla_hyper_spec } : {}),
       }),
     });
   },
@@ -430,6 +446,16 @@ export const services = {
   getDatasetImageKeys: async (repoId: string): Promise<string[]> => {
     if (USE_MOCK) return ["observation.images.front_cam"];
     return fetchAPI(`/api/huggingface/dataset-image-keys?repo_id=${encodeURIComponent(repoId)}`);
+  },
+
+  getPortLocks: async (): Promise<Record<string, { owner: string; mode: string; acquired_at: string; process_id: string | null }>> => {
+    if (USE_MOCK) return {};
+    return fetchAPI("/api/system/port-locks");
+  },
+
+  releaseAllPortLocks: async (): Promise<{ released: string[]; message: string }> => {
+    if (USE_MOCK) return { released: [], message: "Mock: no locks" };
+    return fetchAPI("/api/system/port-locks/release-all", { method: "POST" });
   },
 
   getInferenceStatus: async (

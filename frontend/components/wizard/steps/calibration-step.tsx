@@ -515,9 +515,30 @@ function AutoCalibrationPanel({
       {autoState.phase === "error" && (
         <div className="space-y-3">
           {autoState.error && <DevErrorPanel error={new Error(autoState.error)} />}
-          <p className="text-xs text-muted-foreground px-1">
-            Make sure the arm is powered on and the motor power supply is connected.
-          </p>
+          {autoState.portConflict ? (
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground px-1">
+                A previous inference or teleoperation run did not release the port lock.
+                Force-release the lock, then try again.
+              </p>
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={async () => {
+                  await services.releaseAllPortLocks();
+                  auto.reset();
+                }}
+              >
+                Force Release Port Locks &amp; Retry
+              </Button>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground px-1">
+              Make sure the arm is powered on and the motor power supply is connected.
+              If calibration was recently interrupted, try power-cycling the arm and
+              re-detecting ports in the Ports step.
+            </p>
+          )}
           <Button variant="outline" className="w-full" onClick={() => auto.reset()}>
             Try Again
           </Button>
